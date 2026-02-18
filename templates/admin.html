@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quest Admin</title>
+    <link href="https://unpkg.com/nes.css@2.3.0/css/nes.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ungyeolee/DungGeunMo/DungGeunMo.css" rel="stylesheet" />
+    <style>
+        body { padding: 20px; font-family: 'DungGeunMo'; background: #212529; color: white; }
+        .container { max-width: 600px; margin: 0 auto; }
+        .stage-btn { margin-bottom: 10px; width: 100%; text-align: left; }
+        .status-panel { margin-bottom: 20px; background: white; color: black; }
+        .choice-display { font-size: 1.5em; color: red; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2 class="text-center"><i class="nes-icon star"></i> 관리자 패널</h2>
+
+        <!-- 현재 상태 모니터링 -->
+        <div class="nes-container with-title status-panel">
+            <p class="title">Current Status</p>
+            <p>현재 스테이지: <span id="current-stage" class="nes-text is-primary">0</span></p>
+            <p>오빠의 선택: <span id="user-choice" class="choice-display">-</span></p>
+        </div>
+
+        <!-- 컨트롤러 -->
+        <div class="nes-container with-title is-dark">
+            <p class="title">Controls</p>
+            
+            <p>1. 퀘스트 진행</p>
+            <button onclick="setStage(0)" class="nes-btn stage-btn">⏹️ Stage 0: 대기 (Reset)</button>
+            <button onclick="setStage(1)" class="nes-btn is-primary stage-btn">🍜 Stage 1: 면서울</button>
+            <button onclick="setStage(2)" class="nes-btn is-primary stage-btn">🔫 Stage 2: 레이저아레나</button>
+            <button onclick="setStage(3)" class="nes-btn is-primary stage-btn">🎬 Stage 3: OTT관</button>
+            <button onclick="setStage(4)" class="nes-btn is-primary stage-btn">🥟 Stage 4: 도원스타일</button>
+            
+            <p>2. 분기점 (선택)</p>
+            <button onclick="setStage(5)" class="nes-btn is-warning stage-btn">❓ Stage 5: 선택의 시간 열기</button>
+            
+            <p>3. 피날레</p>
+            <button onclick="setStage(6)" class="nes-btn is-error stage-btn">🎂 Stage 6: 집으로 (피날레)</button>
+        </div>
+    </div>
+
+    <script>
+        // 상태 모니터링
+        setInterval(async () => {
+            const res = await fetch('/api/status');
+            const data = await res.json();
+            
+            document.getElementById('current-stage').innerText = data.current_stage;
+            
+            const choiceText = data.selected_choice 
+                ? (data.selected_choice === 'A' ? 'A (옷수선펍)' : 'B (바닐라스카이)') 
+                : '선택 대기중...';
+            document.getElementById('user-choice').innerText = choiceText;
+
+            // 선택이 완료되었으면 알림 효과 (선택적)
+            if (data.selected_choice && data.current_stage === 5) {
+                document.getElementById('user-choice').classList.add('blink');
+            }
+        }, 2000);
+
+        // 스테이지 변경 요청
+        async function setStage(num) {
+            if(confirm(`Stage ${num} (으)로 변경하시겠습니까?`)) {
+                await fetch('/api/stage', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ stage: num })
+                });
+                alert('변경되었습니다!');
+            }
+        }
+    </script>
+</body>
+</html>

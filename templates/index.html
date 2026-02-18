@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birthday Quest</title>
+    
+    <link href="https://unpkg.com/nes.css@2.3.0/css/nes.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/gh/ungyeolee/DungGeunMo/DungGeunMo.css" rel="stylesheet" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <div class="game-container">
+        <!-- 1. 로고 추가 -->
+        <div class="logo-area">
+            <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Game Logo" class="game-logo">
+        </div>
+
+        <!-- 상단 헤더: 캐릭터와 STAGE 바 (수정됨) -->
+        <header>
+            <div class="player-profile">
+                <img src="{{ url_for('static', filename='images/char_boyfriend.png') }}" class="avatar-img pixel-img">
+            </div>
+            
+            <div class="status-bar">
+                <span class="player-name">PLAYER 1</span>
+                <!-- HP 대신 Stage 진행률 표시 -->
+                <div class="stage-bar">
+                    <span id="stage-text">STAGE 0/6</span>
+                    <progress id="stage-progress" class="nes-progress is-primary" value="0" max="6"></progress>
+                </div>
+            </div>
+        </header>
+
+        <!-- 메인 게임 화면 -->
+        <main class="nes-container is-rounded">
+            <p class="title" id="stage-title">LOADING...</p>
+
+            <div class="screen-area">
+                <img id="main-image" src="{{ url_for('static', filename='images/stage_0_ready.png') }}" alt="Quest Image" class="pixel-img">
+            </div>
+
+            <div class="dialog-wrapper">
+                <div class="npc-area">
+                     <img src="{{ url_for('static', filename='images/char_me.png') }}" class="npc-img pixel-img">
+                </div>
+                
+                <div class="nes-balloon from-left">
+                    <p id="quest-desc">데이터를 불러오는 중입니다...</p>
+                </div>
+            </div>
+
+            <!-- 액션 버튼 영역 -->
+            <div class="action-area" id="action-area">
+                <!-- 버튼들이 여기에 표시됩니다 -->
+            </div>
+        </main>
+        
+        <footer>
+            <p><i class="nes-icon coin"></i> CREDIT: 99</p>
+        </footer>
+    </div>
+
+    <script>
+        // localStage: 현재 화면에 보여지고 있는 스테이지
+        // serverStage: 서버(DB)에 저장된 실제 스테이지
+        let localStage = -1;
+        let serverStage = -1;
+        let currentChoice = null;
+
+        const questData = {
+            0: { title: "READY", img: "stage_0_ready.png", desc: "생일 퀘스트에 오신 것을 환영합니다.<br>준비되셨으면 시작 버튼을 눌러주세요!", type: "start" },
+            1: { title: "STAGE 1", img: "stage_1_noodle.png", desc: "금강산도 식후경!<br>압구정의 숨은 미슐랭 맛집을 찾아가세요.", link: "https://map.naver.com/p/search/면서울", btn: "길찾기 (면서울)" },
+            2: { title: "STAGE 2", img: "stage_2_laser.png", desc: "식사 후 소화가 필요해!<br>압구정 에이전트, 미션을 수행하라.", link: "https://map.naver.com/p/search/레이저아레나강남", btn: "작전 지역 이동" },
+            3: { title: "STAGE 3", img: "stage_3_cinema.png", desc: "치열한 전투 후의 휴식.<br>우리만의 프라이빗한 공간으로.", link: "https://map.naver.com/p/search/오티티프라이빗강남", btn: "아지트 확인" },
+            4: { title: "STAGE 4", img: "stage_4_dowon.png", desc: "다시 압구정으로.<br>격조 높은 저녁 만찬이 기다립니다.", link: "https://map.naver.com/p/search/도원스타일압구정", btn: "만찬장 이동" },
+            5: { title: "STAGE 5", img: "stage_5_choice.png", desc: "운명의 갈림길!<br>당신이 원하는 분위기를 선택하세요.", type: "choice" },
+            6: { title: "FINAL", img: "stage_6_final.png", desc: "오늘의 마지막 코스.<br>가장 편안한 곳에서 피날레를.", link: "https://map.naver.com/", btn: "집으로 이동" }
+        };
+
+        // 2초마다 상태 확인 (Polling)
+        setInterval(async () => {
+            try {
+                const response = await fetch('/api/status');
+                const state = await response.json();
+                
+                // 처음 접속 시 초기화
+                if (localStage === -1) {
+                    serverStage = state.current_stage;
+                    localStage = state.current_stage;
+                    currentChoice = state.selected_choice;
+                    updateUI(localStage, currentChoice);
+                    return;
+                }
+
+                // 서버 상태 업데이트
+                serverStage = state.current_stage;
+                
+                // Stage 5 선택지 변경 감지 (같은 스테이지 내 변경)
+                if (localStage === 5 && state.selected_choice !== currentChoice) {
+                    currentChoice = state.selected_choice;
+                    updateUI(localStage, currentChoice);
+                }
+
+                // 다음 스테이지가 열렸을 때 (서버 > 로컬)
+                // 단, 현재 Stage 0이라면 사용자가 직접 시작해야 함 (여기선 자동전환 안함, 버튼으로 처리)
+                if (serverStage > localStage) {
+                    showNextStageButton();
+                }
+
+            } catch (e) { console.error(e); }
+        }, 2000);
+
+        function updateUI(stage, choice) {
+            const data = questData[stage] || questData[0];
+            
+            // 1. 헤더 (진행률) 업데이트
+            document.getElementById('stage-text').innerText = `STAGE ${stage}/6`;
+            document.getElementById('stage-progress').value = stage;
+
+            // 2. 메인 컨텐츠 업데이트
+            document.getElementById('stage-title').innerText = data.title;
+            document.getElementById('quest-desc').innerHTML = data.desc;
+            document.getElementById('main-image').src = `/static/images/${data.img}`;
+
+            const actionArea = document.getElementById('action-area');
+            actionArea.innerHTML = '';
+
+            // Stage 0: 시작 버튼 (오빠가 직접 클릭해서 서버 상태 변경)
+            if (stage === 0) {
+                 actionArea.innerHTML = `
+                    <button onclick="startGame()" class="nes-btn is-error w-full next-stage-btn">
+                        PRESS START ▷
+                    </button>
+                `;
+            }
+            // Stage 5: 선택지 로직
+            else if (stage === 5) {
+                if (!choice) {
+                    actionArea.innerHTML = `
+                        <div class="choice-container">
+                            <button onclick="submitChoice('A')" class="nes-btn is-warning">
+                                <img src="/static/images/choice_a.png" class="choice-icon"><br>힙한 감성
+                            </button>
+                            <button onclick="submitChoice('B')" class="nes-btn is-primary">
+                                <img src="/static/images/choice_b.png" class="choice-icon"><br>로맨틱 뷰
+                            </button>
+                        </div>`;
+                } else {
+                    const choiceText = choice === 'A' ? '옷수선펍(이수)' : '바닐라스카이(서울대입구)';
+                    document.getElementById('quest-desc').innerHTML = `선택 완료!<br><b>${choiceText}</b>(으)로 이동합니다.`;
+                    const linkUrl = choice === 'A' ? 'https://map.naver.com/p/search/옷수선펍' : 'https://map.naver.com/p/search/바닐라스카이라운지';
+                    actionArea.innerHTML = `<a href="${linkUrl}" target="_blank" class="nes-btn is-success"><i class="nes-icon trophy"></i> 지도 보기</a>`;
+                }
+            } 
+            // 일반 스테이지: 링크 버튼 표시
+            else if (data.link) {
+                actionArea.innerHTML = `<a href="${data.link}" target="_blank" class="nes-btn is-success w-full">${data.btn}</a>`;
+            }
+        }
+
+        // 다음 단계 진입 버튼 표시 함수
+        function showNextStageButton() {
+            const actionArea = document.getElementById('action-area');
+            
+            // 이미 '다음 단계' 버튼이 있다면 중복 생성 방지
+            if (document.getElementById('btn-next-stage')) return;
+
+            // 기존 버튼들 아래에 '다음 퀘스트 열기' 버튼 추가 (혹은 교체)
+            // 여기서는 깔끔하게 기존 버튼을 '다음 미션 도착' 버튼으로 교체합니다.
+            actionArea.innerHTML = `
+                <button id="btn-next-stage" onclick="revealNextStage()" class="nes-btn is-primary w-full next-stage-btn">
+                    <i class="nes-icon star"></i> NEW QUEST! (CLICK)
+                </button>
+            `;
+        }
+
+        // 다음 단계 화면으로 전환 (로컬 상태 업데이트)
+        function revealNextStage() {
+            localStage = serverStage; // 로컬을 서버 상태와 동기화
+            updateUI(localStage, currentChoice);
+        }
+
+        // Stage 0 -> 1 시작하기 (서버 상태 변경 요청)
+        async function startGame() {
+            if(confirm("생일 퀘스트를 시작하시겠습니까?")) {
+                await fetch('/api/stage', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ stage: 1 })
+                });
+                // 서버가 바뀌면 polling이 감지하여 showNextStageButton()이 뜨거나,
+                // 여기서 바로 UI를 강제 업데이트할 수도 있습니다.
+                // UX상 바로 넘어가는 게 자연스러우므로 로컬 강제 업데이트
+                localStage = 1;
+                serverStage = 1; // Polling 엇박자 방지
+                updateUI(1, null);
+            }
+        }
+
+        async function submitChoice(choice) {
+            await fetch('/api/choice', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ choice: choice })
+            });
+            // 선택은 polling으로 자동 반영
+        }
+    </script>
+</body>
+</html>
