@@ -13,7 +13,7 @@ body {
     width: 100%;
     max-width: 480px;
     background-color: #ffffff;
-    padding: 15px; /* 패딩 살짝 줄임 */
+    padding: 15px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -25,12 +25,12 @@ body {
     margin-bottom: 15px;
 }
 .game-logo {
-    max-width: 80%; /* 로고가 너무 크지 않게 */
+    max-width: 80%;
     height: auto;
     image-rendering: pixelated;
 }
 
-/* 2. 헤더 (캐릭터 + HP바) 스타일 */
+/* 2. 헤더 (캐릭터 + 스테이지 바) 스타일 수정 */
 header {
     display: flex;
     align-items: center;
@@ -65,16 +65,23 @@ header {
     margin-bottom: 5px;
 }
 
-.hp-bar {
+/* HP Bar -> Stage Bar 로 변경 */
+.stage-bar {
     display: flex;
     align-items: center;
     font-size: 0.8rem;
+    color: #212529;
 }
 
-.hp-bar progress {
+.stage-bar progress {
     width: 100%;
     height: 20px;
     margin-left: 5px;
+}
+
+/* 진행률 바 색상을 파란색(Primary)으로 변경하여 EXP 느낌 주기 */
+progress.nes-progress.is-primary {
+    color: #209cee;
 }
 
 /* 메인 화면 */
@@ -86,7 +93,7 @@ main.nes-container {
 
 .screen-area {
     width: 100%;
-    height: 220px; /* 공간 확보를 위해 살짝 줄임 */
+    height: 220px;
     background: #000;
     border: 4px solid #000;
     margin-bottom: 20px;
@@ -94,6 +101,7 @@ main.nes-container {
     display: flex;
     align-items: center;
     justify-content: center;
+    position: relative; /* 오버레이 등을 위해 relative 추가 */
 }
 
 .pixel-img {
@@ -108,7 +116,7 @@ main.nes-container {
 /* 3. 대화창 (내 캐릭터 + 말풍선) 스타일 */
 .dialog-wrapper {
     display: flex;
-    align-items: flex-end; /* 캐릭터 하단 정렬 */
+    align-items: flex-end;
     margin-bottom: 20px;
 }
 
@@ -118,9 +126,9 @@ main.nes-container {
 }
 
 .npc-img {
-    width: 60px; /* 내 캐릭터 크기 */
+    width: 60px;
     height: 60px;
-    border-radius: 50%; /* 원형 프로필 */
+    border-radius: 50%;
     border: 3px solid #000;
     background: #fff;
     object-fit: cover;
@@ -130,13 +138,13 @@ main.nes-container {
     flex-grow: 1;
     font-size: 0.9rem;
     padding: 0.8rem;
-    margin: 0 !important; /* nes.css 기본 마진 제거 */
+    margin: 0 !important;
 }
 
 /* 버튼 영역 */
 .action-area {
     text-align: center;
-    margin-top: auto; /* 하단으로 밀기 */
+    margin-top: auto;
 }
 
 .w-full {
@@ -166,4 +174,16 @@ footer {
     text-align: center;
     font-size: 0.7rem;
     color: #888;
+}
+
+/* '다음 단계' 알림 애니메이션 */
+@keyframes blink {
+    0% { opacity: 1; }
+    50% { opacity: 0.5; }
+    100% { opacity: 1; }
+}
+
+.next-stage-btn {
+    animation: blink 1s infinite;
+    border: 4px solid #000 !important;
 }
