@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birthday Quest</title>
+    
+    <!-- NES.css (레트로 스타일 라이브러리) -->
+    <link href="https://unpkg.com/nes.css@2.3.0/css/nes.min.css" rel="stylesheet" />
+    <!-- 둥근모꼴 (한글 픽셀 폰트) -->
+    <link href="https://cdn.jsdelivr.net/gh/ungyeolee/DungGeunMo/DungGeunMo.css" rel="stylesheet" />
+    <!-- 커스텀 CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <div class="game-container">
+        <!-- 상단 헤더: 진행률 표시 -->
+        <header>
+            <i class="nes-icon heart is-medium"></i>
+            <span class="hp-bar">HP: <progress class="nes-progress is-error" value="100" max="100"></progress></span>
+        </header>
+
+        <!-- 메인 게임 화면 -->
+        <main class="nes-container with-title is-centered is-rounded">
+            <p class="title" id="stage-title">LOADING...</p>
+
+            <!-- 이미지 영역 -->
+            <div class="screen-area">
+                <img id="main-image" src="{{ url_for('static', filename='images/stage_0_ready.png') }}" alt="Quest Image" class="pixel-img">
+            </div>
+
+            <!-- 대화창/텍스트 영역 -->
+            <div class="dialog-area">
+                <div class="nes-balloon from-left">
+                    <p id="quest-desc">데이터를 불러오는 중입니다...</p>
+                </div>
+            </div>
+
+            <!-- 액션 버튼 영역 -->
+            <div class="action-area" id="action-area">
+                <!-- 상황에 따라 지도 버튼이나 선택지 버튼이 여기에 표시됩니다 -->
+            </div>
+        </main>
+        
+        <footer>
+            <p>PLAYER: BOYFRIEND <i class="nes-icon coin"></i> x 99</p>
+        </footer>
+    </div>
+
+    <script>
+        let currentStage = -1;
+        let currentChoice = null;
+
+        // 스테이지별 데이터 (이미지 파일명은 assets_checklist.md 기준)
+        const questData = {
+            0: { title: "READY", img: "stage_0_ready.png", desc: "곧 데이트 퀘스트가 시작됩니다.<br>준비되셨나요?", type: "wait" },
+            1: { title: "STAGE 1", img: "stage_1_noodle.png", desc: "금강산도 식후경!<br>압구정의 숨은 미슐랭 맛집을 찾아가세요.", link: "https://map.naver.com/p/search/면서울", btn: "길찾기 (면서울)" },
+            2: { title: "STAGE 2", img: "stage_2_laser.png", desc: "식사 후 소화가 필요해!<br>압구정 에이전트, 미션을 수행하라.", link: "https://map.naver.com/p/search/레이저아레나강남", btn: "작전 지역 이동" },
+            3: { title: "STAGE 3", img: "stage_3_cinema.png", desc: "치열한 전투 후의 휴식.<br>우리만의 프라이빗한 공간으로.", link: "https://map.naver.com/p/search/오티티프라이빗강남", btn: "아지트 확인" },
+            4: { title: "STAGE 4", img: "stage_4_dowon.png", desc: "다시 압구정으로.<br>격조 높은 저녁 만찬이 기다립니다.", link: "https://map.naver.com/p/search/도원스타일압구정", btn: "만찬장 이동" },
+            5: { title: "STAGE 5", img: "stage_5_choice.png", desc: "운명의 갈림길!<br>당신이 원하는 분위기를 선택하세요.", type: "choice" },
+            // 5.5는 선택 후 보여지는 화면 (admin에서 관리)
+            6: { title: "FINAL", img: "stage_6_final.png", desc: "오늘의 마지막 코스.<br>가장 편안한 곳에서 피날레를.", link: "https://map.naver.com/", btn: "집으로 이동" }
+        };
+
+        // 2초마다 상태 확인 (Polling)
+        setInterval(async () => {
+            try {
+                const response = await fetch('/api/status');
+                const state = await response.json();
+                
+                // 상태가 바뀌었거나, 선택지가 업데이트 되었을 때 UI 갱신
+                if (state.current_stage !== currentStage || state.selected_choice !== currentChoice) {
+                    currentStage = state.current_stage;
+                    currentChoice = state.selected_choice;
+                    updateUI(state);
+                }
+            } catch (e) {
+                console.error("통신 에러:", e);
+            }
+        }, 2000);
+
+        function updateUI(state) {
+            const data = questData[state.current_stage] || questData[0];
+            
+            // 1. 텍스트 및 이미지 업데이트
+            document.getElementById('stage-title').innerText = data.title;
+            document.getElementById('quest-desc').innerHTML = data.desc;
+            
+            // 이미지 경로 설정 (static 폴더)
+            const imgPath = `/static/images/${data.img}`;
+            document.getElementById('main-image').src = imgPath;
+
+            // 2. 버튼 영역 업데이트
+            const actionArea = document.getElementById('action-area');
+            actionArea.innerHTML = ''; // 초기화
+
+            // Stage 5: 선택지 로직
+            if (state.current_stage === 5) {
+                if (!state.selected_choice) {
+                    // 선택 전: 버튼 두 개 표시
+                    actionArea.innerHTML = `
+                        <div class="choice-container">
+                            <button onclick="submitChoice('A')" class="nes-btn is-warning">
+                                <img src="/static/images/choice_a.png" class="choice-icon"><br>힙한 감성<br>(옷수선펍)
+                            </button>
+                            <button onclick="submitChoice('B')" class="nes-btn is-primary">
+                                <img src="/static/images/choice_b.png" class="choice-icon"><br>로맨틱 뷰<br>(바닐라)
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    // 선택 후: 대기 메시지 또는 이동 버튼
+                    const choiceText = state.selected_choice === 'A' ? '옷수선펍(이수)' : '바닐라스카이(서울대입구)';
+                    document.getElementById('quest-desc').innerHTML = `선택 완료!<br><b>${choiceText}</b>(으)로 이동합니다.`;
+                    
+                    // 링크 설정 (실제 주소에 맞게 수정 필요)
+                    const linkUrl = state.selected_choice === 'A' ? 'https://map.naver.com/p/search/옷수선펍' : 'https://map.naver.com/p/search/바닐라스카이라운지';
+                    
+                    actionArea.innerHTML = `
+                        <a href="${linkUrl}" target="_blank" class="nes-btn is-success">
+                             <i class="nes-icon trophy"></i> 지도 보기
+                        </a>
+                    `;
+                }
+            } 
+            // 일반 스테이지: 링크 버튼 표시
+            else if (data.link) {
+                actionArea.innerHTML = `
+                    <a href="${data.link}" target="_blank" class="nes-btn is-success w-full">
+                        ${data.btn}
+                    </a>
+                `;
+            }
+        }
+
+        // 선택지 전송 함수
+        async function submitChoice(choice) {
+            await fetch('/api/choice', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ choice: choice })
+            });
+            // UI는 polling에 의해 자동 업데이트됨
+        }
+    </script>
+</body>
+</html>

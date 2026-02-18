@@ -1,0 +1,115 @@
+/* 폰트 적용 */
+body {
+    font-family: 'DungGeunMo', monospace;
+    background-color: #202028; /* 어두운 게임 배경색 */
+    margin: 0;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+}
+
+.game-container {
+    width: 100%;
+    max-width: 480px; /* 모바일 최적화 너비 */
+    background-color: #ffffff;
+    padding: 20px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 상단 헤더 */
+header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 4px double #000;
+}
+
+.hp-bar {
+    margin-left: 10px;
+    flex-grow: 1;
+    display: flex;
+    align-items: center;
+}
+
+.hp-bar progress {
+    width: 100%;
+    height: 20px;
+}
+
+/* 메인 화면 */
+main.nes-container {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.screen-area {
+    width: 100%;
+    height: 250px; /* 이미지 영역 고정 높이 */
+    background: #000;
+    border: 4px solid #000;
+    margin-bottom: 20px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pixel-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover; /* 이미지가 영역을 꽉 채우도록 */
+    image-rendering: pixelated; /* 도트 느낌 살리기 */
+}
+
+/* 텍스트 영역 */
+.dialog-area {
+    margin-bottom: 20px;
+}
+
+.nes-balloon {
+    width: 100%;
+    font-size: 0.9rem;
+    padding: 1rem;
+}
+
+/* 버튼 영역 */
+.action-area {
+    text-align: center;
+}
+
+.w-full {
+    width: 100%;
+}
+
+/* 선택지 버튼 스타일 */
+.choice-container {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.choice-container button {
+    flex: 1;
+    font-size: 0.8rem;
+    padding: 10px;
+}
+
+.choice-icon {
+    width: 50px;
+    height: 50px;
+    margin-bottom: 5px;
+    image-rendering: pixelated;
+}
+
+footer {
+    margin-top: 20px;
+    text-align: center;
+    font-size: 0.7rem;
+    color: #888;
+}
